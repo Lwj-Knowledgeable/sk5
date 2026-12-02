@@ -1,5 +1,5 @@
 # ===== 运行模式 =====
-mock_mode: true          # true: 无硬件模拟；false: 连接真实设备
+mock_mode: true        # true: 无硬件模拟；false: 连接真实设备
 
 # ===== Flask =====
 flask:

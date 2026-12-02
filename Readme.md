@@ -65,6 +65,23 @@ flowchart LR
 ```
 
 ---
+## 效果展示
+![sk5栏目](./效果图/sk5.png)
+
+---
+![l2tp栏目](./效果图/l2tp.png)
+
+---
+![AP栏目](./效果图/ap.png)
+
+---
+![脚本栏目](./效果图/脚本.png)
+
+---
+![负载均衡栏目](./效果图/负载均衡.png)
+
+---
+![API栏目](./效果图/api.png)
 
 ## 快速开始（MOCK 模式）
 
@@ -100,7 +117,7 @@ python app.py
 ```
 ### 4. 启动前端
 ```bash
-cd frontend
+cd web
 npm install
 npm run dev
 # Vite 默认 5173，已配置 /socket.io 代理到 8080
@@ -162,7 +179,7 @@ clash:
 │   ├── mock_ap.py
 │   ├── mock_ros.py
 │   └── mock_l2tp.py
-├── frontend/               # Vue3 + Vite 前端
+├── web/               # Vue3 + Vite 前端
 ├── deploy/                 # Nginx / Docker 配置
 ├── uploads/                # 上传脚本目录（.gitignore）
 ├── config.yaml             # Openclah config配置

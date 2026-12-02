@@ -89,7 +89,7 @@ class H3CAPManager:
         except Exception as e:
             logger.error(f"断开连接时出错: {e}")
 
-    def shell_command(self, command: str, wait_time: float = 0.3, timeout: int = 5,is_output:bool=True) -> str:
+    def shell_command(self, command: str, wait_time: float = 5.0, is_output:bool=True) -> str:
         """
         执行命令并动态等待结果全部输出
         
@@ -105,7 +105,7 @@ class H3CAPManager:
             raise Exception("未建立SSH连接")
         
         try:
-            logger.info(f"执行命令: {command}")
+            logger.info(f"执行命令: {command}======,wait_time:{wait_time}")
             
             # 清空输出缓冲区和SSH接收缓冲区
             self.output = ""
@@ -123,10 +123,10 @@ class H3CAPManager:
             # max_empty_reads = 3  # 减少连续空读取次数
             command_completed = False
             i=0
-            while time.time() - start_time < timeout and not command_completed:
+            while time.time() - start_time < wait_time and not command_completed:
+                time.sleep(0.1)
                 if self.shell.recv_ready():
-                    time.sleep(0.1)
-                    chunk = self.shell.recv(65535).decode('utf-8', errors='ignore')
+                    chunk = self.shell.recv(125535).decode('utf-8', errors='ignore')
                     # print(f"chunk: {chunk}")
                     if chunk:
                         i+=1
@@ -134,20 +134,10 @@ class H3CAPManager:
                         # consecutive_empty_reads = 0
                         # logger.info(f"command:{command} ,chunk{i}: {chunk}")
                         # 检查是否出现命令提示符，表示命令执行完成
-                        if self._is_command_completed(self.output, command):
-                            logger.info("检测到命令执行完成")
-                            command_completed = True
-                            break
-                else:
-                    # 如果没有数据可读，等待一下
-                    time.sleep(0.1)
-                    logger.info(f"等待{time.time() - start_time}秒")
-                    # 如果超过一定时间没有新输出，检查是否完成
-                    if time.time() - start_time > wait_time:
-                        # 再次检查是否有数据可读
-                        if not self.shell.recv_ready():
-                            logger.info("已超过指定等待时间且无新数据，命令可能已完成")
-                            break
+                if self._is_command_completed(chunk, command):
+                    logger.info("检测到命令执行完成")
+                    command_completed = True
+                    break
             cleaned_output = self.output.replace('\r', '').replace('\x00', '')
             # logger.info(f'self.output:{self.output}')
             logger.info(f"命令执行完成，输出长度: {len(cleaned_output)}")         
@@ -200,11 +190,11 @@ class H3CAPManager:
         """
         # 华三设备常见的命令提示符模式
         prompt_patterns = [
-            # r'<[^>]+>\s*$',       # <H3C> 在行尾
+            r'<[^>]+>\s*$',       # <H3C> 在行尾
             r'\[[^\]]+\]$',    # [H3C] 在行尾
-            r'[^>]+>\s*$',        # 任何以>结尾的提示符在行尾
-            r'[^#]+#\s*$',        # 任何以#结尾的提示符在行尾
-            r'[^$]+\$\s*$',       # 任何以$结尾的提示符在行尾
+            # r'[^>]+>\s*$',        # 任何以>结尾的提示符在行尾
+            # r'[^#]+#\s*$',        # 任何以#结尾的提示符在行尾
+            # r'[^$]+\$\s*$',       # 任何以$结尾的提示符在行尾
         ]
         # 检查是否包含提示符（更严格的匹配）
         for pattern in prompt_patterns:
@@ -247,7 +237,7 @@ class H3CAPManager:
         return '\n'.join(cleaned_lines)
             
     
-    def get_allwifi_info(self,wifi_list:List) -> Dict:
+    def get_allwifi_info(self) -> Dict:
         """
         获取WiFi详细信息
         wifi_list:[1,2,3]
@@ -257,6 +247,7 @@ class H3CAPManager:
         wifi_info_list = {}
         radio_bind_wifiall = {} # radio_bind_wifiall[wid] = [radio1,radio2,radio3]
         wifi_info = {}
+        time1=time.time()
         try:
             # 获取SSID列表
             search_dict={
@@ -273,90 +264,69 @@ class H3CAPManager:
                 'Service': 'status',
                 'wid': 'wid',
             }
-            print(f"=== 获取AP {self.aid} WiFi的SSID列表 ===")
-            self.shell_command("system-view")
-            out = self.shell_command(f"display wlan service-template ver",timeout=20)
-            wifi_result_cut=re.split(r'\n\n', out)
-            # def _get_wifi_info(wifi_result):
-            #     if not re.search(r'Service template name\s*:\s*(.+)', wifi_result):
-            #         return None,None
-            #     wifi_info = {}
-            #     for key, pattern in search_dict.items():
-            #         match = re.search(pattern, wifi_result)
-            #         if key == 'wid':
-            #             wid=match.group(1) if match else 'Unknown'
-            #         if match:
-            #             wifi_info[h3c_to_wifi_dict[key]] = match.group(1)
-            #         else:
-            #             wifi_info[h3c_to_wifi_dict[key]] = "Unknown"
-            #     logger.info(f'---------------wifi_info:{wifi_info}')
-            #     wifi_info.update({
-            #         "aid": self.aid,
-            #         'wifipassword': '',
-            #         'vlan':False if int(wid) > 200 else True
-            #     })
-            #     return wifi_info,wid
-            # with ThreadPoolExecutor(max_workers=len(wifi_result_cut)) as executor:
-            #     futures = [executor.submit(_get_wifi_info, wifi_result) for wifi_result in wifi_result_cut]
-            #     for future in as_completed(futures):
-            #         wifi_info,wid = future.result()
-            #         logger.info(f'线程结果；wifi_info:{wifi_info},wid:{wid}')
-            #         if wifi_info and wid:
-            #             wifi_info_list[wid] = wifi_info
-            #             radio_bind_wifiall[wid] = []
+            logger.info(f"=== 获取AP {self.aid} WiFi的SSID列表 ===")
+            cmds=['system-view',
+                "display wlan service-template verbose",
+            ]
+            time3=time.time()
+            out = self.shell_command('\n'.join(cmds)+'\n',wait_time=10)
+            time4=time.time()
+            logger.info(f'=======get_wifi_info======= time3:{time3},time4:{time4},time4-time3:{time4-time3}')
+            wifi_result_cut=re.split(r'\n\n', out) 
             for wifi_result in wifi_result_cut:
                 wifi_info = {}
-                # logger.info(f"wifi_result:{wifi_result}")
                 if not re.search(r'Service template name\s*:\s*(.+)', wifi_result):
                     continue
                 for key, pattern in search_dict.items():
                     match = re.search(pattern, wifi_result)
-                    if key == 'wid':
-                        wid=int(match.group(1)) if match else 0
                     if match:
-                        wifi_info[h3c_to_wifi_dict[key]] = match.group(1)
+                        match_group=match.group(1)
+                        if key == 'wid':
+                            wid=int(match_group) if match_group else 0
+                            logger.info(f'wid:{wid}')
+                        wifi_info[h3c_to_wifi_dict[key]] = match_group 
                     else:
                         wifi_info[h3c_to_wifi_dict[key]] = "Unknown"
-                    # logging.info(f"{key}: {wifi_info[h3c_to_wifi_dict[key]]}")
                 # 构建WiFi信息，如果匹配失败则使用"Unknown"
                 logger.info(f'---------------wifi_info:{wifi_info}')
                 wifi_info.update({
                     "aid": self.aid,
                     'wifipassword': '',
-                    'vlan':False if int(wid) > 200 else True
+                    'vlan':False if wid > 200 else True
                 })
                 wifi_info_list[wid] = wifi_info
-                # logger.info(f'---------------wifi_info_list:{wifi_info_list}')
                 radio_bind_wifiall[wid] = []
-            # time2=time.time()
-            # logger.info(f'time1:{time1},time2:{time2},time2-time1:{time2-time1}')
-            # 获取Radio绑定信息
-            # logging.info(f"AP {self.aid} WiFi-LIST:{wifi_list},wifi_info_list:{wifi_info_list}")
-            result = self.shell_command("display current-configuration interface WLAN-Radio",wait_time=0.5)
-            radiocunt = len(re.findall(r'interface WLAN-Radio', result))
-            for i in range(1, radiocunt):
-                result = self.shell_command(f"display current-configuration interface WLAN-Radio 1/0/{i}",wait_time=0.3)
+                # logger.info(f'wifi_info_list:{wifi_info_list}')
+            wifi_list=[int(wid) for wid in wifi_info_list.keys()]
+            result = self.shell_command('display current-configuration interface WLAN-Radio',wait_time=10)
+            result_cut=re.split(r'interface WLAN-Radio(\d.+)', result)
+            logger.info(f'result_cut:{result_cut}')
+            result_last=[]
+            for i in range(1,len(result_cut),2):
+                result_last.append(result_cut[i]+result_cut[i+1])
+            logger.info(f'result_last:{result_last}')
+            for result in result_last:
+                aid=re.search(r'1\/0\/(\d+)', result).group(1)
                 st_pattern = r'service-template (\d+)'
                 st_matches = re.findall(st_pattern, result)
-                # logger.info(f'self.radio_type_dict:{self.radio_type_dict}')
-                radio_type = self.radio_type_dict.get(str(i), "Unknown")
+                radio_type = self.radio_type_dict.get(str(aid), "Unknown")
                 for st_match in st_matches:
-                    logger.info(f'WlanRadio{i} service-template: {st_match}')
+                    logger.info(f'WlanRadio{aid} service-template: {st_match}')
                     for wid in wifi_list:
                         if int(st_match) == int(wid):
-                            radio_bind_wifiall[int(wid)].append(radio_type + f'({i})')
+                            radio_bind_wifiall[int(wid)].append(radio_type + f'({aid})')
             for wid in wifi_list:
                 wifi_info_list[int(wid)]['radio_bind']=radio_bind_wifiall[int(wid)]
-            logger.info(f"AP {self.aid} WiFi {wifi_list} 最终信息: {[wifi_info for wifi_info in wifi_info_list.values()]}")
             wifi_info_list=list(wifi_info_list.values())
+            time2=time.time()
+            logger.info(f'=======get_wifi_info======= time1:{time1},time2:{time2},time2-time1:{time2-time1}')
             return wifi_info_list
-            
         except Exception as e:
             logger.error(f"AP {self.aid} WiFi {wifi_list} 获取WiFi信息失败: {str(e)}")
             return []
     
 
-    def get_radio_info(self,count:int)->List[Dict]:
+    def get_radio_info(self,radiocount:list)->List[Dict]:
         try:
         
             radio_info=[]
@@ -375,8 +345,8 @@ class H3CAPManager:
                 'Channel': 'channel',
                 'Max': 'max_power',
             }
-            for i in range(1,count+1):
-                print(f"=== 获取Radio{i}信息 ===")
+            for i in radiocount:
+                logger.info(f"=== 获取Radio{i}信息 ===")
                 cmds=['system-view']
                 # 为每个radio创建一个字典
                 radio_data = {
@@ -397,19 +367,19 @@ class H3CAPManager:
                     else:
                         radio_data[h3c_to_radio_dict[key]] = "Unknown"
                 radio_info.append(radio_data)
-            print('radio info:',radio_info)
+            logger.info(f'radio info:{radio_info}')
             return radio_info
         except Exception as e :
-            print(f"获取射频信息失败: {str(e)}")
+            logger.error(f"获取射频信息失败: {str(e)}")
             return radio_info
     
     def get_radio_type(self,radiocount:int)->str:
         try:
-            for rid in range(1,radiocount+1):
+            for rid in radiocount:
                 result = self.shell_command(f"display wlan radio {rid} | include Type",wait_time=0.3)
                 radio_type_matches = re.findall(r'Type\s*:\s*(.+)', result)
                 if radio_type_matches:
-                    radio_type = radio_type_matches[0]
+                    radio_type = radio_type_matches[0].split('(')[1].split(')')[0]
                     self.radio_type_dict[str(rid)] = radio_type
                     logger.info(f'WlanRadio{rid} type: {radio_type}')
         except Exception as e:
@@ -468,9 +438,9 @@ class H3CAPManager:
 
     def del_wifi(self,wifi_list:List):
         try:
-            radio_count=self.get_radio_count(use_cache=False)
+            radio_count=self.get_radio_count()
             cmds=['system-view']
-            for i in range(1,radio_count+1):
+            for i in radio_count:
                 cmds.append(f'interface WLAN-Radio 1/0/{i}')
                 for wifi in wifi_list:
                     cmds.append(f'undo service-template {wifi}')
@@ -519,8 +489,10 @@ class H3CAPManager:
 
     def get_physical_port(self):
         try:
-            self.shell_command("system-view")
-            out = self.shell_command("display interface brief description",wait_time=1)
+            cmds=['system-view',
+                "display interface brief description",
+            ]
+            out = self.shell_command('\n'.join(cmds)+'\n',wait_time=1)
             regx=r'(?:XGE|SGE|GE)\d+\/\d+\/\d+'
             physical_port_list = re.findall(regx, out)
             logger.info(f"physical_port_list:{physical_port_list}")
@@ -535,37 +507,27 @@ class H3CAPManager:
         通过查看当前配置来获取WiFi数量（备用方法）
         """
         try:
-            result = self.shell_command("display wlan service-template ver | include name",wait_time=4)
-            # logger.info(f"=== display wlan service-template ver | include name 输出===")
-            # logger.info(result)
-            # logger.info("=" * 50)
-            # 查找所有wlan service-template配置
-            template_pattern = r'Service template name\W+(\d+)'
+            result = self.shell_command("display wlan service-template verbose | include name",wait_time=4)
+            template_pattern = r'Service template name\s*:\s*(\d+)'
             template_matches = re.findall(template_pattern, result)
-            logger.info(f"找到的service-template: {sorted(template_matches)}")
-            # logger.info(f"WiFi数量: {len(template_matches)}")
-            return template_matches
+            logger.info(f"找到的service-template: {template_matches}")
+            return [int(match) for match in template_matches]
         except Exception as e:
             logger.info(f"获取WiFi数量失败: {str(e)}")
             return 0
 
-    def get_radio_count(self, use_cache: bool = True):
+    def get_radio_count(self):
         try:
-            if use_cache and self._radio_count:
-                logging.info(f'use cache radio count:{self._radio_count}')
-                return self._radio_count
-            self.shell_command("system-view")
-            result = self.shell_command(
-                "display current-configuration interface WLAN-Radio",
-                wait_time=1,
-            )
-            count = re.findall(r'interface WLAN-Radio(.+)', result)
+            cmds=['system-view',
+                "display interface WLAN-Radio brief",
+            ]
+            result = self.shell_command('\n'.join(cmds)+'\n',wait_time=3.0)
+            count = re.findall(r'^\s*WLAN-Radio1\/0\/(\d)', result,re.MULTILINE)
             logging.info(f'radio count:{count},len:{len(count)}')
-            self._radio_count = len(count)
-            return self._radio_count
+            return [int(i) for i in count]
         except Exception as e:
             logging.error(f"获取Radio数量失败: {str(e)}")
-            return 0
+            return []
         
     def set_radio_manage(self,rid:int,wid:list,wifi_count:list):
         def cmd(rid,wid:list):
@@ -596,22 +558,22 @@ class H3CAPManager:
             result = self.shell_command("channel ?",wait_time=0.2)
             channel_list=re.findall(r'(\s\d{1,})', result)
             channel_list=[i.strip(' ') for i in channel_list]
-            print('channel_list:',channel_list)
+            logger.info(f'channel_list:{channel_list}')
             result = self.shell_command("channel band-width ?",wait_time=0.2)
             bandwidth_list = re.findall(r'(\s\d{1,}\sMHz)', result)
-            print('bandwidth_list:',bandwidth_list)
+            logger.info(f'bandwidth_list:{bandwidth_list}')
             self.shell_command('quit',is_output=False)
             channel_list.append('auto')
             return channel_list,bandwidth_list
         except Exception as e:
-            print(f"获取信道信息失败: {str(e)}")
+            logger.error(f"获取信道信息失败: {str(e)}")
             return []
 
     def get_all_channel_bandwidth(self):
         try:
-            rid_count=self.get_radio_count(use_cache=False)
+            rid_count=self.get_radio_count()
             info_list=[]
-            for i in range(1,rid_count+1):
+            for i in rid_count:
                 result=self.shell_command(f'dis wlan radio {i} | include Type',wait_time=0.4)
                 type_rid=re.findall(r'Type\s+:.+\((.+)\)',result)[0]
                 logger.info(f'type_rid:{type_rid}')
@@ -625,7 +587,7 @@ class H3CAPManager:
                 info_list.append(rid_dict)
             return {'success':True,'msg':info_list}
         except Exception as e:
-            print(f'获取全部信道带宽出错:{e}')
+            logger.error(f'获取全部信道带宽出错:{e}')
             return {'success':False,'msg':f'获取带宽信道信息出错：{e}'}
 
     
@@ -646,15 +608,9 @@ class H3CAPManager:
             if result:
                 return {'success':True,'msg':f'设置信道{channel}成功！'}
             else:
-                return {'success':False,'msg':f'设置信道{channel}失败！'}
-            # result=self.shell_command(f'display wlan radio {rid} | include Channel',wait_time=0.6)
-            # rematch=re.findall(r'Channel\s+:.(\d*)',result)[0]
-            # logger.info(f'rematch:{rematch}')
-            # if rematch == channel:
-            #     return {'success':True,'msg':f'设置信道{channel}成功！'}
-            # else:
-            #     return {'success':False,'msg':f'设置信道{channel}失败！'}   
+                return {'success':False,'msg':f'设置信道{channel}失败！'} 
         except Exception as e:
+            logger.error(f'设置射频{rid}信道出错：{e}')
             return {'success':False,'msg':f'设置射频{rid}信道出错：{e}'}
 
     def set_bandwidth(self,rid:int,bandwidth:int):
@@ -669,6 +625,7 @@ class H3CAPManager:
             self.shell.send('\n'.join(cmds)+'\n')
             return {'success':True,'msg':'设置带宽成功！'}
         except Exception as e:
+            logger.error(f'设置带宽出错：{e}')
             return {'success':False,'msg':e}
 
     def set_radio_status(self,rid:int,status:int):
@@ -684,13 +641,9 @@ class H3CAPManager:
                 'quit',
             ]
             self.shell.send('\n'.join(cmds)+'\n')
-            # time.sleep(0.3)
-            # result=self.shell_command(f'display wlan radio {rid} | include State',wait_time=0.4)
-            # logger.info(f'result:{result}')
-            # rematch=re.findall(r'State\s+:.(\w*)',result)[0]
-            # if rematch == status_dict[status]:
             return {'success':True,'rid':rid,'action':'status','msg':f'设置射频{status_dict[status]}状态成功！'}
         except Exception as e:
+            logger.error(f'设置射频{rid}状态出错：{e}')
             return {'success':False,'rid':rid,'msg':f'设置射频{status_dict[status]}状态出错：{e}','action':'status'}
 
     def set_max_power(self,rid:int,power:int):
@@ -704,6 +657,7 @@ class H3CAPManager:
             self.shell.send('\n'.join(cmds)+'\n')
             return {'success':True,'msg':f'设置频率{rid}最大功率{power}成功！'}
         except Exception as e:
+            logger.error(f'设置频率{rid}最大功率{power}出错：{e}')
             return {'success':False,'msg':f'设置频率{rid}最大功率{power}出错：{e}'}
 
 if __name__ == "__main__":
@@ -713,7 +667,7 @@ if __name__ == "__main__":
 # #     'User-isolation': r'User-isolation\s*:\s*(.+)',
 # #     'Service': r'Service template status\s*:\s*(.+)',
 # # }
-    ap_manager = H3CAPManager(1)
+    ap_manager = H3CAPManager(2)
 # #     con=ap_manager.connect()
 # #     if con:
 # #         cmds=[

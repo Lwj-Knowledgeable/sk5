@@ -71,7 +71,7 @@ output=''
 # 全局创建空池子，零连接开销
 ApManager = MockH3CAPManager if MOCK_MODE else H3CAPManager
 ap_pool = H3cConnectionPool(lambda aid: ApManager(aid))
-ap_monitor=HealthMonitor(ap_pool,interval=3)
+ap_monitor=HealthMonitor(ap_pool,interval=30)
 #预先扫描创建AP池
 def try_connect_ap(aid):
     """
@@ -92,7 +92,7 @@ def discover_create_ap_pool():
     if MOCK_MODE:
         ap_list = ['1', '2', '3']
     else:
-        ap_list = resetlinestatus.RouteAP().ping_all_thread()
+        ap_list = resetlinestatus.RouteAP().get_ap_table()
     connected = []
     if len(ap_list) == 0:
         return False
@@ -174,8 +174,7 @@ def upload_script():
     except Exception as e:
         logging.exception('上传脚本到 RouterOS 失败')
         return jsonify({'success': False, 'msg': str(e)}), 500
-
-
+        
 @socketio.on('connect')
 def handle_connect():
     """客户端连接时的处理"""
@@ -278,36 +277,36 @@ def auth(time_auth=False):
     try:
         data = request.get_json() or {}
         encrypted_key = data.get('token')
-        print(f"认证请求收到，encrypted_key长度: {len(encrypted_key) if encrypted_key else 0}")
+        logging.info(f"认证请求收到，encrypted_key长度: {len(encrypted_key) if encrypted_key else 0}")
         if not encrypted_key:
-            print("认证失败：缺少 token")
+            logging.error("认证失败：缺少 token")
             return jsonify({'success': False, 'msg': '缺少 token'}), 400
         decrypted = decrypt_request(encrypted_key)
-        print(f"解密结果: {decrypted}")
+        logging.info(f"解密结果: {decrypted}")
         if not decrypted:
-            print("认证失败：解密失败")
+            logging.error("认证失败：解密失败")
             return jsonify({'success': False, 'msg': '解密失败'}), 400
         # decrypted 就是原始 JSON，假如前端发送的是 { "payload": "YmJjfDE3..."} 等
         # 如果你直接传 base64 字符串，可以在这里做第二次 base64 还原：
         from base64 import b64decode
         plain = b64decode(decrypted).decode('utf-8')  # 变成 "abdaeeifoajn|1731312345678"
-        print(f"base64解码结果: {plain}")
+        logging.info(f"base64解码结果: {plain}")
         message, ts = plain.split('|', 1)
         ts_int = int(ts)
-        print(f"解析结果 - message: {message}, timestamp: {ts_int}")
+        logging.info(f"解析结果 - message: {message}, timestamp: {ts_int}")
         if time_auth:
             # 时间戳校验（示例：允许 5 分钟窗口）
             current_time = time.time() * 1000
             time_diff = abs(current_time - ts_int)
-            print(f"时间校验 - 当前时间: {current_time}, 请求时间: {ts_int}, 差值: {time_diff}ms")
+            logging.info(f"时间校验 - 当前时间: {current_time}, 请求时间: {ts_int}, 差值: {time_diff}ms")
             if time_diff > 5 * 60 * 1000:
-                print(f"认证失败：请求过期，差值 {time_diff}ms > 300000ms")
+                logging.error(f"认证失败：请求过期，差值 {time_diff}ms > 300000ms")
                 return jsonify({'success': False, 'msg': '请求过期'}), 403
         token = generate_token(message)
-        print(f"认证成功，生成token: {token[:20]}...")
+        logging.info(f"认证成功，生成token: {token[:20]}...")
         return jsonify({'success': True, 'token': token})
     except Exception as e:
-        print(f"认证过程出错: {str(e)}")
+        logging.error(f"认证过程出错: {str(e)}")
         import traceback
         traceback.print_exc()
         return jsonify({'success': False, 'msg': f'认证失败: {str(e)}'}), 500
@@ -557,25 +556,27 @@ def set_ether_status():
     netbalance=NetBalance()
     return netbalance.set_ether_status(request.json)
 
-@app.route('/api/getAP',methods=['get'])
+@app.route('/api/getAPInfo',methods=['get'])
 @require_auth()
 def getAP():
     """优化后的获取AP信息API - 并行处理"""
     try:
         if MOCK_MODE:
-            data=[]
+            wifi_info,radio_info = [],[]
             for i in range(1, 4):
                 connection=ap_pool.get(str(i))
-                dataitem=connection.execute(lambda m: m.get_ap())
-                data.extend(dataitem)
-            return {'success': True, 'data': data}
+                wifiitem=connection.execute(lambda m: m.get_ap())
+                radioitem=connection.execute(lambda m: m.get_radio())
+                wifi_info.extend(wifiitem)
+                radio_info.extend(radioitem)
+            return {'success': True, 'wifidata': wifi_info,'radiodata': radio_info}
         # 使用缓存的AP列表
         ip_list = ap_pool.all_aids()
         if not ip_list:
             return jsonify({'success': False, 'msg': '没有可用的AP设备','data':[]})
         # 并行处理所有AP - 优化线程池大小
-        ap_info = []
-        def _process_single_ap_wifi(ap_pool,aid, timeout=60):
+        wifi_info,radio_info = [],[]
+        def _process_single_ap_wifi(ap_pool,aid):
             """处理单个AP的WiFi信息，带超时控制"""
             connection = None
             try:
@@ -584,18 +585,19 @@ def getAP():
                     logging.info(f"无法获取AP {aid} 的连接")
                     return None
 
-                def _fetch_wifi_info(manager):
+                def _fetch_wifi_radio_info(manager):
                     re_try=0
-                    radio_count=manager.get_radio_count(use_cache=False)
+                    radio_count=manager.get_radio_count()
                     while manager.radio_type_dict == {} and re_try<3:
                         re_try+=1
                         time.sleep(0.1)
                         manager.get_radio_type(radio_count)
-                    wifi_count = manager.get_wifi_count()
-                    return manager.get_allwifi_info(wifi_count)
-                return connection.execute(lambda m: _fetch_wifi_info(m))
+                    wifi = manager.get_allwifi_info()
+                    radio = manager.get_radio_info(radio_count)
+                    return wifi,radio
+                return connection.execute(lambda m: _fetch_wifi_radio_info(m))
             except Exception as e:
-                logging.error(f"处理AP {aid} WiFi信息失败: {e}")
+                logging.error(f"处理AP {aid} WiFi信息失败: {e} ")
                 return None
         # 根据CPU核心数和AP数量动态调整线程池大小
         optimal_workers = len(ip_list)
@@ -606,8 +608,9 @@ def getAP():
             for future in as_completed(future_to_ip):
                 result = future.result()
                 if result:
-                    ap_info.extend(result)  # 注意这里用extend，因为每个AP可能有多个WiFi
-        return jsonify({'success': True, 'data': ap_info})
+                    wifi_info.extend(result[0])  # 注意这里用extend，因为每个AP可能有多个WiFi
+                    radio_info.extend(result[1])  # 注意这里用extend，因为每个AP可能有多个Radio
+        return jsonify({'success': True, 'wifidata': wifi_info,'radiodata': radio_info})
     except Exception as e:
         return jsonify({'success': False, 'msg': f'获取失败: {str(e)}'})
 
@@ -638,7 +641,7 @@ def getradio():
                     return None
                 # 连接已经由连接池管理，这里不需要重新连接
                 def _fetch_radio_info(manager):
-                    radio_count = manager.get_radio_count(use_cache=False)
+                    radio_count = manager.get_radio_count()
                     re_try=0
                     while manager.radio_type_dict == {} and re_try<3:
                         re_try+=1
@@ -748,7 +751,7 @@ def getapstatus():
             return {'success': True, 'msg': '在线'}
         reqjson=request.json
         ip=reqjson['aid']
-        ip_list=resetlinestatus.RouteAP().ping_all_thread()
+        ip_list=resetlinestatus.RouteAP().get_ap_table()
         if ip in ip_list:
             return {'success':True,'msg':'在线'}
         else:
@@ -769,7 +772,7 @@ def setradiomanage():
         radio_count=manager.get_radio_count()
         wifi_count=manager.get_wifi_count()
         logging.info(f'radio_count:{radio_count}')
-        radio_list=[{'rid':i,'wid':[]} for i in range(1,radio_count+1)]
+        radio_list=[{'rid':i,'wid':[]} for i in radio_count]
         wifi_bandwidth_all=[{i['wid']:i['radio_bind']} for i in reqjson['radio_data']]
         logging.info(f'radio_list:{radio_list}')
         logging.info(f'wifi_bandwidth_all:{wifi_bandwidth_all}')
@@ -851,7 +854,6 @@ def getScript():
     if MOCK_MODE:
         return {'success': True, 'data': mock_ros.mock_get_script()}
     return resetlinestatus.WinScript().get_script()
-
 
 @app.route('/api/runScript',methods=['POST'])
 @require_auth()

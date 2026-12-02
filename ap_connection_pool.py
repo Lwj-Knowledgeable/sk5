@@ -1,4 +1,4 @@
-import threading,time,os
+import threading,time
 import concurrent.futures
 import resetlinestatus
 from settings_load import settings
@@ -131,7 +131,7 @@ class HealthMonitor:
         if MOCK_MODE:
             ap_list = self.pool.all_aids()
         else:
-            ap_list = resetlinestatus.RouteAP().ping_all_thread()         # 每轮重新读清单，自动发现新增/删除
+            ap_list = resetlinestatus.RouteAP().get_ap_table()         # 每轮重新读清单，自动发现新增/删除
         configured_aids = {ap for ap in ap_list}
 
         # 1. 清单里已删除的 AP：从池里移除
@@ -143,7 +143,6 @@ class HealthMonitor:
 
         # 2. 并发检查清单里的每个 AP
         def check(aid):
-            # if not resetlinestatus.RouteAP().ping_single(aid, resetlinestatus.API(), thread=False):
             if aid not in ap_list:
                 self._status[aid] = 'offline'
                 return
@@ -154,6 +153,8 @@ class HealthMonitor:
         if ap_list:
             with concurrent.futures.ThreadPoolExecutor(max_workers=min(10, len(ap_list))) as executor:
                 list(executor.map(check, ap_list))
+        logger.info(f'AP 健康检查完成，pool: {self.pool.all_aids()}')
+        logger.info(f'AP 健康检查完成，status: {self._status}')
 
     def stop(self):
         self._stop.set()

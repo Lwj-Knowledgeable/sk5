@@ -1,0 +1,547 @@
+/* ===========================================================
+ * SK5 智能网关管理平台 —— 明亮柔和主题
+ * 全局设计令牌 + Element Plus 浅色适配
+ * =========================================================== */
+
+:root {
+  /* 背景层级 */
+  --sk-bg-root: #eef2f9;
+  --sk-bg-base: #f5f7fc;
+  --sk-bg-elevated: #ffffff;
+  --sk-bg-panel: rgba(255, 255, 255, 0.92);
+  --sk-bg-panel-solid: #ffffff;
+  --sk-bg-hover: rgba(56, 189, 248, 0.08);
+  --sk-bg-input: #ffffff;
+  --sk-bg-subtle: #f1f5fb;
+
+  /* 边框 */
+  --sk-border: rgba(100, 130, 175, 0.16);
+  --sk-border-strong: rgba(100, 130, 175, 0.28);
+  --sk-border-accent: rgba(56, 189, 248, 0.55);
+
+  /* 文本 */
+  --sk-text: #1f2d3d;
+  --sk-text-regular: #3d4f66;
+  --sk-text-secondary: #64748b;
+  --sk-text-muted: #94a3b8;
+
+  /* 主色 / 语义色 */
+  --sk-primary: #0ea5e9;
+  --sk-primary-soft: rgba(14, 165, 233, 0.1);
+  --sk-success: #10b981;
+  --sk-warning: #f59e0b;
+  --sk-danger: #ef4444;
+  --sk-info: #6366f1;
+  --sk-purple: #8b5cf6;
+
+  /* 渐变 */
+  --sk-gradient-primary: linear-gradient(135deg, #38bdf8 0%, #6366f1 100%);
+  --sk-gradient-title: linear-gradient(90deg, #0ea5e9 0%, #6366f1 100%);
+
+  /* 圆角 / 阴影 */
+  --sk-radius-sm: 8px;
+  --sk-radius: 14px;
+  --sk-radius-lg: 20px;
+  --sk-shadow: 0 4px 18px -6px rgba(51, 65, 85, 0.16), 0 2px 6px -3px rgba(51, 65, 85, 0.08);
+  --sk-shadow-glow: 0 0 0 1px rgba(14, 165, 233, 0.18), 0 12px 28px -14px rgba(14, 165, 233, 0.35);
+
+  /* 布局尺寸 */
+  --sk-sidebar-w: 232px;
+  --sk-header-h: 60px;
+  --sk-gap: 16px;
+
+  --el-font-size-base: 14px;
+}
+
+/* ===========================================================
+ * Element Plus 浅色变量覆盖
+ * 注意：Element Plus 默认（light）样式优先级较低，
+ * 这里统一在 :root 上覆盖，避免 html.dark 的深色变量介入。
+ * =========================================================== */
+:root {
+  --el-color-primary: #0ea5e9;
+  --el-color-primary-light-3: #38bdf8;
+  --el-color-primary-light-5: #7dd3fc;
+  --el-color-primary-light-7: #bae6fd;
+  --el-color-primary-light-8: #d5efff;
+  --el-color-primary-light-9: #eaf8ff;
+  --el-color-primary-dark-2: #0284c7;
+  --el-color-success: #10b981;
+  --el-color-warning: #f59e0b;
+  --el-color-danger: #ef4444;
+  --el-color-error: #ef4444;
+  --el-color-info: #64748b;
+
+  --el-bg-color: #ffffff;
+  --el-bg-color-overlay: #ffffff;
+  --el-bg-color-page: var(--sk-bg-base);
+  --el-text-color-primary: var(--sk-text);
+  --el-text-color-regular: var(--sk-text-regular);
+  --el-text-color-secondary: var(--sk-text-secondary);
+  --el-text-color-placeholder: var(--sk-text-muted);
+  --el-text-color-disabled: var(--sk-text-muted);
+
+  --el-border-color: var(--sk-border-strong);
+  --el-border-color-light: var(--sk-border);
+  --el-border-color-lighter: var(--sk-border);
+  --el-border-color-extra-light: rgba(100, 130, 175, 0.08);
+
+  --el-fill-color-blank: #ffffff;
+  --el-fill-color-light: var(--sk-bg-subtle);
+  --el-fill-color-lighter: #f8fafc;
+  --el-fill-color-dark: #e8eef7;
+  --el-fill-color-darker: #dbe4f0;
+
+  --el-mask-color: rgba(31, 45, 61, 0.4);
+  --el-disabled-bg-color: var(--sk-bg-subtle);
+  --el-disabled-text-color: var(--sk-text-muted);
+  --el-disabled-border-color: var(--sk-border);
+  --el-box-shadow-light: var(--sk-shadow);
+  --el-border-radius-base: 10px;
+}
+
+html,
+body,
+#app {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background-color: var(--sk-bg-root);
+  background-image:
+    radial-gradient(900px 480px at 10% -10%, rgba(56, 189, 248, 0.16), transparent 62%),
+    radial-gradient(760px 420px at 92% 0%, rgba(139, 92, 246, 0.12), transparent 60%),
+    linear-gradient(180deg, #f7faff 0%, #eef2f9 100%);
+  background-attachment: fixed;
+  color: var(--sk-text);
+  font-family: 'Inter', 'HarmonyOS Sans SC', 'Microsoft YaHei', 'PingFang SC', system-ui, -apple-system,
+    'Segoe UI', sans-serif;
+  font-size: 14px;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* 滚动条 */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(100, 130, 175, 0.26);
+  border-radius: 8px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(14, 165, 233, 0.5);
+}
+
+/* ---------- 通用卡片 ---------- */
+.sk-card {
+  position: relative;
+  background: var(--sk-bg-panel);
+  backdrop-filter: blur(12px);
+  border: 1px solid var(--sk-border);
+  border-radius: var(--sk-radius);
+  box-shadow: var(--sk-shadow);
+}
+
+.sk-card--glow::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(140deg, rgba(56, 189, 248, 0.55), transparent 40%, rgba(139, 92, 246, 0.32));
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+}
+
+/* ---------- 标题 ---------- */
+.sk-title {
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: 0.4px;
+  color: var(--sk-text);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sk-title::before {
+  content: '';
+  width: 3px;
+  height: 14px;
+  border-radius: 2px;
+  background: var(--sk-gradient-primary);
+}
+
+.sk-subtitle {
+  font-size: 12px;
+  color: var(--sk-text-muted);
+}
+
+/* ---------- 文本工具类 ---------- */
+.sk-mono {
+  font-family: 'JetBrains Mono', 'Cascadia Mono', Consolas, monospace;
+}
+
+.sk-gradient-text {
+  background: var(--sk-gradient-title);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* ---------- Element Plus 组件适配 ---------- */
+.el-card,
+.el-dialog,
+.el-drawer,
+.el-popper,
+.el-message-box {
+  background: var(--sk-bg-panel-solid) !important;
+  border: 1px solid var(--sk-border);
+}
+
+.el-dialog {
+  border-radius: var(--sk-radius);
+  box-shadow: 0 16px 48px -16px rgba(51, 65, 85, 0.28);
+  backdrop-filter: blur(12px);
+}
+
+.el-dialog__title {
+  color: var(--sk-text);
+  font-weight: 600;
+}
+
+.el-overlay {
+  background-color: var(--el-mask-color);
+}
+
+.el-table {
+  --el-table-border-color: var(--sk-border);
+  --el-table-header-bg-color: var(--sk-bg-subtle);
+  --el-table-tr-bg-color: transparent;
+  --el-table-bg-color: transparent;
+  --el-table-row-hover-bg-color: var(--sk-bg-hover);
+  --el-table-header-text-color: var(--sk-text-secondary);
+  --el-table-text-color: var(--sk-text-regular);
+  background-color: transparent;
+  font-size: 13px;
+}
+
+.el-table th.el-table__cell {
+  font-weight: 600;
+  letter-spacing: 0.3px;
+  background: var(--sk-bg-subtle) !important;
+}
+
+.el-table .el-table__cell {
+  border-bottom: 1px solid var(--sk-border) !important;
+  padding: 7px 0;
+}
+
+.el-table--border,
+.el-table--border .el-table__inner-wrapper::after {
+  border-color: var(--sk-border) !important;
+}
+
+.el-table__inner-wrapper::before {
+  background-color: var(--sk-border) !important;
+}
+
+.el-table__empty-block {
+  background-color: transparent;
+}
+
+.el-table__empty-text {
+  color: var(--sk-text-muted);
+}
+
+.el-table .el-table__row--striped td.el-table__cell {
+  background: rgba(241, 245, 251, 0.55);
+}
+
+.el-table .el-table__body tr.hover-row > td.el-table__cell {
+  background-color: var(--sk-bg-hover) !important;
+}
+
+.el-input__wrapper,
+.el-textarea__inner,
+.el-select__wrapper {
+  background-color: var(--sk-bg-input) !important;
+  box-shadow: 0 0 0 1px var(--sk-border-strong) inset !important;
+  border-radius: var(--sk-radius-sm);
+}
+
+.el-input__wrapper:hover,
+.el-select__wrapper:hover {
+  box-shadow: 0 0 0 1px var(--sk-primary) inset !important;
+}
+
+.el-input__wrapper.is-focus,
+.el-select__wrapper.is-focused {
+  box-shadow: 0 0 0 1px var(--sk-primary) inset !important;
+}
+
+.el-input__inner,
+.el-textarea__inner {
+  color: var(--sk-text);
+}
+
+.el-button {
+  border-radius: var(--sk-radius-sm);
+  font-weight: 500;
+  letter-spacing: 0.3px;
+  transition: all 0.2s ease;
+}
+
+.el-button--primary {
+  --el-button-bg-color: #0ea5e9;
+  --el-button-border-color: #0ea5e9;
+  --el-button-hover-bg-color: #036494;
+  --el-button-hover-border-color: #024a6e;
+  --el-button-hover-text-color: #faf7fb;
+  --el-button-text-color: #fbf4fa;
+  color: #05aaf6;
+}
+
+.el-button--primary.is-plain {
+  --el-button-bg-color: var(--sk-primary-soft);
+  --el-button-border-color: rgba(14, 152, 216, 0.4);
+  --el-button-text-color: #42bbf7;
+  --el-button-hover-bg-color: rgba(183, 237, 247, 0.716);
+  --el-button-hover-border-color: #0ea5e9;
+  --el-button-hover-text-color: #27aff3;
+}
+
+.el-button--success {
+  --el-button-bg-color: #55e6b5;
+  --el-button-border-color: #27c48f;
+  --el-button-hover-bg-color: #41cf72;
+  --el-button-hover-border-color: #1ad229;
+  --el-button-text-color: #ffffff;
+  color: #13dc1d;
+}
+
+.el-button--success.is-plain {
+  --el-button-bg-color: rgba(67, 194, 111, 0.1);
+  --el-button-border-color: rgba(16, 185, 129, 0.4);
+  --el-button-text-color: #1fe2a5;
+  --el-button-hover-bg-color: rgba(37, 233, 168, 0.16);
+  --el-button-hover-border-color: #18e39f;
+  --el-button-hover-text-color: #1fdda1;
+}
+
+.el-button--warning {
+  --el-button-bg-color: #f59e0b;
+  --el-button-border-color: #f59e0b;
+  --el-button-hover-bg-color: #d97706;
+  --el-button-hover-border-color: #d97706;
+  --el-button-text-color: #ffffff;
+  color: #eaa315;
+}
+
+.el-button--warning.is-plain {
+  --el-button-bg-color: rgba(245, 158, 11, 0.1);
+  --el-button-border-color: rgba(245, 158, 11, 0.4);
+  --el-button-text-color: #f2a305;
+  --el-button-hover-bg-color: rgba(245, 158, 11, 0.16);
+  --el-button-hover-border-color: #f59e0b;
+  --el-button-hover-text-color: #f2a305;
+}
+
+.el-button--danger {
+  --el-button-bg-color: #ef4444;
+  --el-button-border-color: #ef4444;
+  --el-button-hover-bg-color: #dc2626;
+  --el-button-hover-border-color: #dc2626;
+  --el-button-text-color: #ffffff;
+  color: #f07373;
+}
+
+.el-button--danger.is-plain {
+  --el-button-bg-color: rgba(239, 68, 68, 0.1);
+  --el-button-border-color: rgba(239, 68, 68, 0.4);
+  --el-button-text-color: #dc2626;
+  --el-button-hover-bg-color: rgba(239, 68, 68, 0.16);
+  --el-button-hover-border-color: #ef4444;
+  --el-button-hover-text-color: #dc2626;
+}
+
+.el-button--default {
+  --el-button-bg-color: #ffffff;
+  --el-button-border-color: var(--sk-border-strong);
+  --el-button-text-color: var(--sk-text-regular);
+  --el-button-hover-bg-color: var(--sk-bg-subtle);
+  --el-button-hover-border-color: var(--sk-primary);
+  --el-button-hover-text-color: var(--sk-primary);
+}
+
+.el-tag {
+  border-radius: 6px;
+  font-weight: 500;
+  letter-spacing: 0.3px;
+}
+
+.el-switch {
+  --el-switch-on-color: var(--sk-primary);
+  --el-switch-off-color: #cbd5e1;
+}
+
+.el-tabs__item {
+  color: var(--sk-text-secondary);
+  font-weight: 500;
+}
+
+.el-tabs__item.is-active {
+  color: var(--sk-primary);
+}
+
+.el-tabs__nav-wrap::after {
+  background-color: var(--sk-border);
+}
+
+.el-divider {
+  border-color: var(--sk-border);
+}
+
+.el-divider__text {
+  background: var(--sk-bg-base);
+  color: var(--sk-text-secondary);
+}
+
+.el-radio-button__inner {
+  background: #ffffff;
+  border-color: var(--sk-border-strong) !important;
+  color: var(--sk-text-secondary);
+  box-shadow: none !important;
+}
+
+.el-radio-button__original-radio:checked + .el-radio-button__inner {
+  background: var(--sk-primary-soft);
+  border-color: var(--sk-primary) !important;
+  color: #0284c7;
+  box-shadow: -1px 0 0 0 var(--sk-primary) !important;
+}
+
+.el-radio__label,
+.el-checkbox__label {
+  color: var(--sk-text-regular);
+}
+
+.el-pagination {
+  --el-pagination-bg-color: transparent;
+  --el-pagination-button-bg-color: #ffffff;
+  --el-pagination-button-disabled-bg-color: var(--sk-bg-subtle);
+  --el-pagination-hover-color: var(--sk-primary);
+  color: var(--sk-text-secondary);
+}
+
+.el-pagination button,
+.el-pagination .el-pager li {
+  background-color: #ffffff;
+  border: 1px solid var(--sk-border);
+  border-radius: 6px;
+}
+
+.el-pagination .el-pager li.is-active {
+  background-color: var(--sk-primary-soft);
+  color: #0284c7;
+}
+
+.el-empty__description p {
+  color: var(--sk-text-muted);
+}
+
+.el-descriptions {
+  --el-descriptions-item-bordered-label-background: var(--sk-bg-subtle);
+  background: transparent;
+}
+
+.el-descriptions__body {
+  background: transparent;
+}
+
+.el-descriptions__label {
+  color: var(--sk-text-secondary) !important;
+}
+
+.el-descriptions__content {
+  color: var(--sk-text-regular) !important;
+}
+
+.el-form-item__label {
+  color: var(--sk-text-secondary);
+}
+
+.el-message-box__title,
+.el-message-box__content {
+  color: var(--sk-text);
+}
+
+.el-notification {
+  background: #ffffff;
+  border: 1px solid var(--sk-border);
+  box-shadow: var(--sk-shadow);
+}
+
+.el-tooltip__popper.is-dark {
+  background: #334155 !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  color: #f8fafc !important;
+}
+
+.el-tooltip__popper.is-light {
+  background: #ffffff !important;
+  border: 1px solid var(--sk-border) !important;
+  color: var(--sk-text-regular) !important;
+  box-shadow: var(--sk-shadow) !important;
+}
+
+.el-dropdown-menu {
+  background: #ffffff;
+  border: 1px solid var(--sk-border);
+  box-shadow: var(--sk-shadow);
+}
+
+.el-dropdown-menu__item {
+  color: var(--sk-text-regular);
+}
+
+.el-dropdown-menu__item:not(.is-disabled):focus {
+  background: var(--sk-bg-hover);
+  color: var(--sk-primary);
+}
+
+.el-checkbox__inner {
+  background: #ffffff;
+  border-color: var(--sk-border-strong);
+}
+
+.el-checkbox__input.is-checked .el-checkbox__inner {
+  background: var(--sk-primary);
+  border-color: var(--sk-primary);
+}
+
+.el-switch.is-checked .el-switch__core {
+  border-color: var(--sk-primary);
+  background: var(--sk-primary);
+}
+
+.el-loading-mask {
+  background-color: rgba(245, 247, 252, 0.75);
+}
+
+.el-progress-bar__outer {
+  background-color: rgba(100, 130, 175, 0.14);
+}
+
+.el-progress__text {
+  color: var(--sk-text-secondary) !important;
+}

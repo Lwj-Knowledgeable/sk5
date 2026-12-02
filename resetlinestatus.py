@@ -156,60 +156,41 @@ def hmpb_status():
 class RouteAP:
     def __init__(self):
         self.lock=threading.Lock()
-    # def route_ap(self):
-    #     try:
-    #         ip=[]
-    #         result = self.api(cmd='/ip/firewall/connection/print')
-    #         for i in result:
-    #             if ('src-address' in i and i['src-address'].startswith('192.168.88.24')) or ('dst-address' in i and i['dst-address'].startswith('192.168.88.24')):
-    #                 ap=i['src-address'] if '192.168.88.24' in i['src-address'] else i['dst-address']
-    #                 ap=ap.split(':')[0]
-    #                 aid=int(re.search(r'192.168.88.24(\d+)', ap).group(1))
-    #                 ip.append(aid)
-    #         ip=list(set(ip))
-    #         print(ip)
-    #         return ip
-    #     except Exception as e:
-    #         print('路由AP',e)
-    #         return '获取AP设备列表失败'
-
-    def ping_single(self, ip, api, reachable_devices=None,thread=True):
+    def ping_single(self,ip,reachable_devices=None):
         """每线程独立 API 连接，真正并行 ping，避免共享连接锁串行化。"""
         try:
-            # count=1 + 短 interval，不可达时尽快返回
+            api=API()
             ping_args = {
                 'address': f'192.168.88.24{ip}',
                 'count': '1',
                 'interval': '100ms',
             }
-            with self.lock:
-                result = list(api(cmd='/ping', **ping_args))
+            result = list(api(cmd='/ping', **ping_args))
             for item in result:
                 # logger.info(item)
                 if int(item.get('packet-loss', 100)) == 0:
-                    # logger.info(f"✓ {ip} 可达")
+                    logger.info(f"✓ {ip} 可达")
+                    print(f"✓ {ip} 可达")
                     with self.lock:
-                        if thread:
-                            reachable_devices.append(ip)
+                        reachable_devices.append(ip)
                     return True
-                # logger.info(f"✗ {ip} 不可达")
-                return False
-            # logger.info(f"✗ {ip} 不可达")
             return False
         except Exception as e:
-            logger.error(f"✗ {ip} 测试失败: {e}")
+            logger.error(f"测试失败: {e}")
             return False
+        finally:
+            if api:
+                api.close()  
 
     def ping_all_thread(self):
         try:
-            api=API()
             start_time = time.time()
             reachable_devices = []
             threads = []
             for i in range(1, 10):
                 thread = threading.Thread(
                     target=self.ping_single,
-                    args=(i, api, reachable_devices,True),
+                    args=(i, reachable_devices),
                 )
                 threads.append(thread)
                 thread.start()
@@ -223,13 +204,20 @@ class RouteAP:
         except Exception as e:
             logger.error('ping_all_thread出错', e)
             return []
+    
+    def get_ap_table(self):
+        """通过访问winbox的arp表获取AP表"""
+        try:
+            api=API()
+            result=api(cmd='/ip/arp/print')
+            result=[ int(i['address'].replace('192.168.88.24','')) for i in list(result) if '192.168.88.' in i['address'] and i['status'] == 'reachable']
+            return result
+        except Exception as e:
+            logger.error('获取ARP表失败',e)
+            return []
         finally:
             if api:
-                try:
-                    api.close()
-                except Exception:
-                    pass    
-    
+                api.close()
 
 class WinScript:
     scriptdescription={
